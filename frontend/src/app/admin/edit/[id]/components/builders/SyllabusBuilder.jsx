@@ -16,14 +16,16 @@ export default function SyllabusBuilder() {
 
   const [errors, setErrors] = React.useState({});
   const [showYearModal, setShowYearModal] = React.useState(false);
-  const [yearInput, setYearInput] = React.useState('2023 - 2024 ONWARDS');
+  const [yearInput, setYearInput] = React.useState('2026 - 2027 ONWARDS');
+  const [targetYearText, setTargetYearText] = React.useState('');
   
   const [editingIndex, setEditingIndex] = React.useState(null);
   const [existingFileUrl, setExistingFileUrl] = React.useState('');
   const [editingYearIndex, setEditingYearIndex] = React.useState(null);
 
   const handleAddYearHeaderRow = () => {
-    setYearInput('2023 - 2024 ONWARDS');
+    const curYear = new Date().getFullYear();
+    setYearInput(`${curYear} - ${curYear + 1} ONWARDS`);
     setEditingYearIndex(null);
     setShowYearModal(true);
   };
@@ -47,12 +49,13 @@ export default function SyllabusBuilder() {
     } else {
       const hasTable = activeSection.content?.toLowerCase().includes('</tbody>') || activeSection.content?.toLowerCase().includes('</table>');
       if (hasTable) {
-        currentItems.push(newItem);
+        currentItems.unshift(newItem); // Adds new academic year at the very TOP
         rebuildSyllabusTable(currentItems);
       } else {
         rebuildSyllabusTable([newItem]);
       }
-      alert('✓ Year Header Row Added successfully!');
+      setTargetYearText(userYear);
+      alert('✓ Year Header Row Added at Top successfully!');
     }
     setShowYearModal(false);
   };
@@ -130,6 +133,10 @@ export default function SyllabusBuilder() {
   };
 
   const existingSyllabusItems = getExistingSyllabusItems();
+  const academicYears = existingSyllabusItems.filter(item => item.type === 'year');
+  const effectiveTargetYearText = (targetYearText && academicYears.some(y => y.yearText === targetYearText))
+    ? targetYearText
+    : (academicYears[0]?.yearText || '');
 
   const rebuildSyllabusTable = (itemsArray) => {
     const headerRow = `<tr style="background-color: #fff; border-bottom: 2px solid #eee;"><td style="padding: 15px 12px; text-align: left; width: 15%; font-weight: bold; color: #333; font-size: 15px; text-transform: uppercase;">S.No</td><td style="padding: 15px 12px; text-align: left; width: 65%; font-weight: bold; color: #333; font-size: 15px; text-transform: uppercase;">PROGRAMMES</td><td style="padding: 15px 12px; text-align: left; width: 20%; font-weight: bold; color: #333; font-size: 15px; text-transform: uppercase;">DETAILS</td></tr>`;
@@ -254,7 +261,26 @@ export default function SyllabusBuilder() {
       } else {
         const hasTable = activeSection.content?.toLowerCase().includes('</tbody>') || activeSection.content?.toLowerCase().includes('</table>');
         if (hasTable) {
-          currentItems.push(newItem);
+          // If a target academic year is selected, place new row under that academic year's section (above older years)
+          let insertIdx = -1;
+          if (effectiveTargetYearText) {
+            const yrIdx = currentItems.findIndex(it => it.type === 'year' && it.yearText === effectiveTargetYearText);
+            if (yrIdx !== -1) {
+              insertIdx = currentItems.length;
+              for (let i = yrIdx + 1; i < currentItems.length; i++) {
+                if (currentItems[i].type === 'year') {
+                  insertIdx = i;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (insertIdx !== -1) {
+            currentItems.splice(insertIdx, 0, newItem);
+          } else {
+            currentItems.unshift(newItem);
+          }
           rebuildSyllabusTable(currentItems);
         } else {
           rebuildSyllabusTable([newItem]);
@@ -295,6 +321,24 @@ export default function SyllabusBuilder() {
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 items-end bg-gray-50 p-4 rounded-xl border border-gray-100 animate-in slide-in-from-bottom-2">
+        {academicYears.length > 0 && editingIndex === null && (
+          <div className="w-full md:w-56">
+            <label className="text-[10px] text-gray-500 font-bold block mb-2 uppercase tracking-widest">
+              Target Academic Year
+            </label>
+            <select
+              value={effectiveTargetYearText}
+              onChange={(e) => setTargetYearText(e.target.value)}
+              className="w-full p-3 text-xs border-2 border-teal-200 rounded-lg focus:outline-none bg-white font-bold text-teal-800 cursor-pointer shadow-sm"
+            >
+              {academicYears.map((yr, idx) => (
+                <option key={idx} value={yr.yearText}>
+                  {yr.yearText} {idx === 0 ? '(Top / Latest)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="w-full md:w-20">
           <label className="text-[10px] text-gray-500 font-bold block mb-2 uppercase tracking-widest">S.No</label>
           <input
@@ -505,8 +549,8 @@ export default function SyllabusBuilder() {
                     if (e.key === 'Enter') handleConfirmYearHeader();
                   }}
                 />
-                <p className="mt-2 text-[10px] text-gray-400 font-medium tracking-tight uppercase font-sans">
-                  Example: 2023 - 2024 ONWARDS, 2024 - 2025 ONWARDS
+                <p className="mt-2 text-[10px] text-teal-700 font-bold tracking-tight uppercase font-sans flex items-center gap-1">
+                  <span>✨</span> New Academic Years will be added at the TOP of the syllabus table.
                 </p>
               </div>
             </div>
